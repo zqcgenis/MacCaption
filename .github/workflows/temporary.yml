@@ -1,0 +1,46 @@
+name: 临时检查
+on:
+  push:
+    branches: ['test/**']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: make -s -C Vendor -j3
+      - name: 启动界面
+        run: |
+          S="$HOME/Library/Application Support/MacCaption 2"; mkdir -p "$S" "$HOME/课堂字幕"
+          curl -fsSL -o "$S/ggml-large-v3-turbo.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+          python3 - "$S/未结束的记录.json" "$HOME/课堂字幕/示例课程_2027-01-08_10-15.txt" <<'PY'
+          import json,sys
+          t=820000000.0
+          paragraphs=[{"id":0,"time":t,"language":"en","text":"Now I want to return to gradient descent. We compute the gradient of the loss with respect to every weight, and then we take a small step in the opposite direction."},
+           {"id":1,"time":t+75,"language":"en","text":"If the learning rate is too large, the loss may oscillate or even diverge. If it is too small, training takes forever. So in practice we start with a larger value and then decrease it over time."},
+           {"id":2,"time":t+150,"language":"en","text":"Next week we will look at backpropagation in more detail.","translation":"下周我们会更详细地讲反向传播。"}]
+          json.dump({"document":{"course":"示例课程","startedAt":t,"paragraphs":paragraphs,"lastEnd":t+155},"filePath":sys.argv[2],"pending":"and please remember to bring your","savedAt":t+160},open(sys.argv[1],"w"),ensure_ascii=False)
+          PY
+          mkdir -p "Snap.app/Contents/MacOS" "Snap.app/Contents/Resources/术语表"
+          cp Info.plist Snap.app/Contents/ && cp Resources/ggml-silero-v6.2.0.bin Snap.app/Contents/Resources/ && cp Resources/术语表/*.txt Snap.app/Contents/Resources/术语表/
+          xcrun swiftc -swift-version 5 -parse-as-library -O -module-name MacCaption -target arm64-apple-macosx14.4 Sources/Core/*.swift $(ls Sources/App/*.swift | grep -v Main.swift) Tests/tmp/Snapshot.swift -I Vendor/CWhisper -Xcc -IVendor/whisper.cpp/ggml/include -L .build/whisper -lwhisper -lc++ -framework Accelerate -framework Metal -framework MetalKit -framework Foundation -o Snap.app/Contents/MacOS/MacCaption2
+          codesign --force --sign - Snap.app
+          Snap.app/Contents/MacOS/MacCaption2 2>/dev/null
+          echo "--- 保存的文件"; ls -la "$HOME/课堂字幕" "$HOME/课堂字幕/术语表" "$S"; cat "$HOME/课堂字幕/示例课程_2027-01-08_10-15.txt"
+  quality:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: 下载正式使用的模型并校验
+        run: |
+          curl -fsSL -o model.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
+          ls -la model.bin; shasum -a 1 model.bin
+          curl -fsSL -o lecture.wav https://raw.githubusercontent.com/SYSTRAN/faster-whisper/master/tests/data/physicsworks.wav
+          curl -fsSL -o de.wav https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr/resolve/main/test_wavs/de.wav || echo "没有德语样本"
+      - name: 讲课录音
+        run: NO_GPU=1 TRACE=1 bash Tests/audio.sh model.bin lecture.wav en
+      - name: 德语
+        run: test -s de.wav && NO_GPU=1 bash Tests/audio.sh model.bin de.wav de || true
