@@ -1,0 +1,6 @@
+.build/
+*.app
+build.log
+.DS_Store
+# 自己的课程术语表，不上传
+我的术语表/

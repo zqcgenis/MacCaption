@@ -1,0 +1,26 @@
+name: 编译和测试
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: 编译程序
+        run: bash build.command --build-only
+      - name: 核心测试
+        run: bash Tests/run.sh
+      - name: 用小模型走一遍完整流程
+        run: |
+          curl -fsSL --retry 3 -o tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+          "MacCaption 2.app/Contents/MacOS/MacCaption2" --selftest tiny.bin \
+            Resources/ggml-silero-v6.2.0.bin Resources/selftest-jfk.wav americans country

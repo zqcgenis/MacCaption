@@ -1,0 +1,10 @@
+# 术语表：一行一个术语，识别时会优先往这些词上靠。大约 40 个以内效果最好。
+# 文件名就是课程名，在程序里选同名课程就会使用。以 # 开头的行会被忽略。
+# 总是听错的词可以写成“听错的 => 正确的”，例如：
+# grade in descent => gradient descent
+
+gradient descent
+backpropagation
+convolutional neural network
+finite automaton
+model checking
