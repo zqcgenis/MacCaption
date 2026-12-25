@@ -60,6 +60,7 @@ final class TranscriptKeeper {
             pending = ""
             active = true
             writeAll()
+            onChange?(restored)
         }
     }
 

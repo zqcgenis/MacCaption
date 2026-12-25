@@ -39,12 +39,13 @@ final class WhisperEngine {
     private let context: OpaquePointer
     private let threads: Int32
 
-    init(modelPath: String) throws {
+    init(modelPath: String, usesGPU: Bool = true) throws {
         WhisperEngine.installLogFilter()
         guard FileManager.default.fileExists(atPath: modelPath) else {
             throw EngineError.missingFile(modelPath)
         }
-        let parameters = whisper_context_default_params()  // 默认启用 GPU 和 flash attention
+        var parameters = whisper_context_default_params()  // 默认启用 flash attention
+        parameters.use_gpu = usesGPU
         guard let context = whisper_init_from_file_with_params(modelPath, parameters) else {
             throw EngineError.loadFailed(modelPath)
         }

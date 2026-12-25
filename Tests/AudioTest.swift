@@ -22,7 +22,8 @@ final class TracingEngine: Recognizing {
         return result
     }
 }
-let engine = TracingEngine(try WhisperEngine(modelPath: arguments[1]))
+let usesGPU = ProcessInfo.processInfo.environment["NO_GPU"] == nil
+let engine = TracingEngine(try WhisperEngine(modelPath: arguments[1], usesGPU: usesGPU))
 let detector = try SileroDetector(modelPath: arguments[2])
 let audio = try WavFile.read(arguments[3])
 var settings = LecturePipeline.Settings()

@@ -58,6 +58,8 @@ final class LectureRecorder: ObservableObject {
     private var startedAt = Date()
     private var reconnecting = false
     private var silentSince = Date()
+    private var heardSomething = false
+    private var openedAt = Date()
 
     // 音频线程写、主线程读，用锁保护。
     private let meterLock = NSLock()
@@ -211,6 +213,7 @@ final class LectureRecorder: ObservableObject {
         phase = .recording
         startedAt = Date()
         silentSince = Date()
+        heardSomething = false
         status = "正在记录：\(sessionFile?.lastPathComponent ?? "")"
         // 上课期间不让 Mac 因为没人操作而睡眠，也不让系统给后台程序降速。
         activity = ProcessInfo.processInfo.beginActivity(
@@ -309,6 +312,7 @@ final class LectureRecorder: ObservableObject {
         meterLock.unlock()
         try source.start()
         self.source = source
+        openedAt = Date()
     }
 
     private func closeSource() {
@@ -361,6 +365,12 @@ final class LectureRecorder: ObservableObject {
         meter.level = level
         meter.elapsed = recordedBefore + Date().timeIntervalSince(startedAt)
         if Date().timeIntervalSince(last) > 3 { reconnect() }
+        // 刚在系统弹窗里点“允许”时，要重新接一次才会有系统声音。只在最开始两分钟、还没听到任何声音时重试。
+        if input == .system, !heardSomething, Date().timeIntervalSince(startedAt) < 120,
+            Date().timeIntervalSince(openedAt) > 6
+        {
+            reconnect()
+        }
 
         let notice =
             input == .microphone
@@ -368,6 +378,7 @@ final class LectureRecorder: ObservableObject {
             : "没有听到系统声音。请确认正在播放；如果一直没有，请在 系统设置 → 隐私与安全性 → 录屏与系统录音 里允许 MacCaption 2。"
         if level > 0.0002 {
             silentSince = Date()
+            heardSomething = true
             if problem == notice { problem = "" }
         } else if Date().timeIntervalSince(silentSince) > 12, problem.isEmpty {
             problem = notice
